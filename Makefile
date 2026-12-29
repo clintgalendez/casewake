@@ -6,3 +6,13 @@ check:
 	uv run --locked mypy casewake tests
 	uv run --locked pytest -q
 	uv build
+
+.PHONY: demo serve
+demo:
+	uv run --locked python -m casewake.demo
+
+serve: .env
+	uv run --locked --env-file .env python -m casewake.demo --serve
+
+.env:
+	@umask 077 && uv run --locked python -m casewake.config

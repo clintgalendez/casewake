@@ -96,7 +96,9 @@ def tick(path: Path, client: httpx.Client, clock: Callable[[], float] = time) ->
 def run(config: Settings) -> None:
     initialize(config.database)
     with httpx.Client(
-        base_url=f"http://127.0.0.1:{config.provider_port}", trust_env=False
+        base_url=f"http://127.0.0.1:{config.provider_port}",
+        trust_env=False,
+        headers={"Authorization": f"Bearer {config.provider_token}"},
     ) as client:
         while True:
             if not tick(config.database, client):
