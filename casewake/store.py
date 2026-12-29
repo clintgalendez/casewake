@@ -48,6 +48,11 @@ def initialize(path: Path) -> None:
                 due INTEGER NOT NULL
             );
             CREATE INDEX IF NOT EXISTS dispatch ON cases(status, due);
+            CREATE TABLE IF NOT EXISTS events (
+                id TEXT PRIMARY KEY NOT NULL,
+                case_id TEXT NOT NULL REFERENCES cases(id),
+                result TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS audit (
                 sequence INTEGER PRIMARY KEY,
                 case_id TEXT NOT NULL REFERENCES cases(id),

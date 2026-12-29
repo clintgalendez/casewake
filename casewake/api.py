@@ -11,9 +11,11 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import UUID4
+from pydantic import UUID4, ValidationError
+from starlette.concurrency import run_in_threadpool
 
 from casewake.config import Settings
+from casewake.events import Event, authentic, receive
 from casewake.store import (
     Case,
     Conflict,
@@ -108,5 +110,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def lookup(case_id: UUID) -> Case:
         with transaction(path, write=False) as db:
             return get_case(db, case_id)
+
+    @app.post("/webhooks/verification")
+    async def webhook(request: Request) -> dict[str, str]:
+        body = b""
+        async for chunk in request.stream():
+            if len(body) + len(chunk) > 8192:
+                raise HTTPException(413, "Event too large")
+            body += chunk
+        now = int(time())
+        if not authentic(
+            config.webhook,
+            request.headers.get("X-Timestamp", ""),
+            request.headers.get("X-Signature", ""),
+            body,
+            now,
+        ):
+            raise HTTPException(401, "Invalid signature")
+        try:
+            event = Event.model_validate_json(body)
+        except ValidationError as exc:
+            raise HTTPException(422, "Invalid event") from exc
+        return {"delivery": await run_in_threadpool(receive, path, event, now)}
 
     return app
