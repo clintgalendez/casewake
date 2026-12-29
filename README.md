@@ -29,7 +29,7 @@ Run `make check` for locked installation, Ruff lint and formatting, strict mypy,
 
 ## Explore the API
 
-Run `make serve` to keep the API, worker and simulator running. On first use it creates a local `.env` with random credentials. See [.env.example](.env.example) for optional port and database settings. Defaults are 8100 for the API, 8101 for the simulator and `casewake.sqlite` for storage. Stop with Ctrl+C. Use a second shell in the checkout for the following example with the generated defaults.
+Run `make serve` to keep the API, worker and simulator running. On first use it creates a local `.env` with random credentials. See [.env.example](.env.example) for optional port and database settings. Defaults are 8100 for the API, 8101 for the simulator and `casewake.sqlite` for storage. Ctrl+C lets the current attempt finish before both servers close. Use a second shell in the checkout for the following example with the generated defaults.
 
 ```sh
 . ./.env
