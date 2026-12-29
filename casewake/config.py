@@ -10,8 +10,11 @@ class Settings:
     reviewer: str
     auditor: str
     webhook: str
+    provider_port: int = 8101
 
     def __post_init__(self) -> None:
+        if not 1 <= self.provider_port <= 65535:
+            raise ValueError("Invalid provider port")
         keys = (self.intake, self.reviewer, self.auditor, self.webhook)
         if len(set(keys)) != len(keys) or any(
             len(k) < 32 or not k.isascii() or not k.isprintable() or " " in k for k in keys
@@ -26,4 +29,5 @@ class Settings:
             os.environ["REVIEWER_TOKEN"],
             os.environ["AUDITOR_TOKEN"],
             os.environ["WEBHOOK_SECRET"],
+            int(os.getenv("PROVIDER_PORT", "8101")),
         )
