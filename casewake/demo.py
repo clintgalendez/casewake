@@ -4,14 +4,16 @@ import argparse
 import json
 import logging
 import os
+import signal
 from collections.abc import Iterator
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from pathlib import Path
 from secrets import token_hex
 from socket import socket
 from tempfile import TemporaryDirectory
 from threading import Thread
 from time import monotonic, sleep
+from types import FrameType
 from uuid import uuid4
 
 import httpx
@@ -117,13 +119,21 @@ def main() -> None:
     logging.basicConfig(format="%(message)s")
     logging.getLogger("casewake").setLevel(logging.INFO)
     config = Settings.from_env()
+    stopping = False
+
+    def stop(signum: int, frame: FrameType | None) -> None:
+        # A terminal interrupt can also be forwarded by the process launcher.
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGINT, stop)
+    signal.signal(signal.SIGTERM, stop)
     with (
         serve(create_app(config), int(os.getenv("API_PORT", "8100"))) as url,
         serve(simulator(url, config.webhook, config.provider_token), config.provider_port),
     ):
         print(f"Casewake listening at {url}", flush=True)
-        with suppress(KeyboardInterrupt):
-            run(config)
+        run(config, lambda: stopping)
 
 
 if __name__ == "__main__":
