@@ -7,7 +7,7 @@ from time import time
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -16,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 
 from casewake.config import Settings
 from casewake.events import Event, authentic, receive
+from casewake.review import Decision, Entry, history, queue, resolve
 from casewake.store import (
     Case,
     Conflict,
@@ -132,5 +133,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ValidationError as exc:
             raise HTTPException(422, "Invalid event") from exc
         return {"delivery": await run_in_threadpool(receive, path, event, now)}
+
+    @app.get("/reviews", dependencies=[Depends(require("reviewer"))])
+    def reviews(limit: Annotated[int, Query(ge=1, le=100)] = 25) -> list[Case]:
+        return queue(path, limit)
+
+    @app.post("/cases/{case_id}/decision", dependencies=[Depends(require("reviewer"))])
+    def decide(case_id: UUID, decision: Decision) -> Case:
+        return resolve(path, case_id, decision, int(time()))
+
+    @app.get("/cases/{case_id}/audit", dependencies=[Depends(require("auditor"))])
+    def audit(
+        case_id: UUID, after: Annotated[int, Query(ge=0, le=2**63 - 1)] = 0
+    ) -> list[Entry]:
+        return history(path, case_id, after)
 
     return app
